@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function own(id) { return signedIn() && request.auth.uid == id; }
+    function accepted(id) {
+      return exists(/databases/$(database)/documents/friendLinks/$(id)) &&
+        get(/databases/$(database)/documents/friendLinks/$(id)).data.accepted == true;
+    }
+    function linked(left, right) {
+      return accepted(left + '~' + right) || accepted(right + '~' + left);
+    }
+    function friends(other) {
+      return signedIn() && linked(request.auth.uid, other);
+    }
+    function friendCode(code) {
+      return code is string && code.matches('^[0-9]{12}$');
+    }
+    function ownsCodeAfter(code, id) {
+      return friendCode(code) &&
+        getAfter(/databases/$(database)/documents/friendCodes/$(code)).data.uid == id;
+    }
+    match /friendCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && friendCode(code) &&
+        request.resource.data.keys().hasOnly(['uid']) &&
+        request.resource.data.uid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.code == code;
+    }
+    match /profiles/{id} {
+      allow get: if signedIn();
+      allow create: if own(id) && ownsCodeAfter(request.resource.data.code, id);
+      allow update: if own(id) &&
+        (request.resource.data.code == resource.data.code ||
+          (!friendCode(resource.data.code) && ownsCodeAfter(request.resource.data.code, id)));
+    }
+    match /privateSchedules/{id} {
+      allow read, write: if own(id);
+    }
+    match /schedules/{id} {
+      allow get: if own(id) || friends(id);
+      allow write: if own(id);
+    }
+    match /friendLinks/{id} {
+      allow read, delete: if signedIn() && request.auth.uid in resource.data.users;
+      allow create: if signedIn() && request.resource.data.from == request.auth.uid &&
+        request.resource.data.to is string && request.resource.data.to != request.auth.uid &&
+        request.resource.data.users == [request.auth.uid, request.resource.data.to] &&
+        (id == request.auth.uid + '~' + request.resource.data.to ||
+          id == request.resource.data.to + '~' + request.auth.uid) &&
+        exists(/databases/$(database)/documents/profiles/$(request.resource.data.to)) &&
+        request.resource.data.accepted == false;
+      allow update: if signedIn() && resource.data.to == request.auth.uid &&
+        resource.data.accepted == false && request.resource.data.accepted == true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted']);
+    }
+    match /pushDevices/{id}/tokens/{token} {
+      allow read, delete: if own(id);
+      allow create, update: if own(id) && request.resource.data.keys().hasOnly(['createdAt']) &&
+        request.resource.data.createdAt == request.time;
+    }
+    match /plannerGroups/{id} {
+      function member() { return signedIn() && request.auth.uid in resource.data.members; }
+      function owner() { return member() && request.auth.uid == resource.data.owner; }
+      function leaving() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) &&
+          request.resource.data.members == resource.data.members.removeAll([request.auth.uid]);
+      }
+      function validRank(ballot, index, options) {
+        return ballot.size() <= index ||
+          (ballot[index] is int && ballot[index] >= 0 && ballot[index] < options.size());
+      }
+      function validBallot(old, next) {
+        let ballot = next.ballots[request.auth.uid];
+        return old.selected == null &&
+          request.time.toMillis() < old.get('deadlineMs', 253402300799999) &&
+          request.auth.uid in old.voters &&
+          next.diff(old).affectedKeys().hasOnly(['ballots']) &&
+          next.ballots.diff(old.ballots).affectedKeys().hasOnly([request.auth.uid]) &&
+          ballot is list && ballot.size() <= 3 && ballot.toSet().size() == ballot.size() &&
+          validRank(ballot, 0, old.options) && validRank(ballot, 1, old.options) &&
+          validRank(ballot, 2, old.options);
+      }
+      function voting() {
+        let after = request.resource.data;
+        let before = resource.data;
+        let key = after.get('votePoll', '');
+        return after.diff(before).affectedKeys().hasOnly(['polls', 'votePoll', 'voteNonce']) &&
+          key is string && key in before.polls && key in after.polls &&
+          after.polls.diff(before.polls).affectedKeys().hasOnly([key]) &&
+          validBallot(before.polls[key], after.polls[key]);
+      }
+      allow get, list: if member();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid &&
+        request.auth.uid in request.resource.data.members;
+      allow update: if member() &&
+        (voting() || (owner() &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['votePoll', 'voteNonce']) &&
+          request.resource.data.owner == resource.data.owner &&
+          request.auth.uid in request.resource.data.members) || (!owner() && leaving()));
+      allow delete: if owner();
+      match /memberSchedules/{memberId} {
+        function eligible(userId) {
+          let group = get(/databases/$(database)/documents/plannerGroups/$(id)).data;
+          return userId in group.members && (userId == group.owner || linked(userId, group.owner));
+        }
+        allow get: if signedIn() && eligible(request.auth.uid) && eligible(memberId);
+        allow write: if own(memberId) && eligible(memberId);
+      }
+    }
+  }
+}

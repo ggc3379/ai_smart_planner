@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "플래너 · Chrome (Firebase)",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "chrome",
+      "program": "lib/main.dart",
+      "toolArgs": [
+        "--dart-define-from-file=${workspaceFolder}/firebase.web.local.json",
+        "--web-port=8080",
+        "--web-browser-flag=--user-data-dir=${workspaceFolder}/.dart_tool/chrome-planner"
+      ]
+    }
+  ]
+}

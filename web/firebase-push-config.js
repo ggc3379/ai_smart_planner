@@ -1,0 +1,1 @@
+self.plannerFirebaseConfig = null;

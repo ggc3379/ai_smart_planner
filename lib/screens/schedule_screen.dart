@@ -340,24 +340,23 @@ class _MyScheduleScreenState extends State<MyScheduleScreen> {
                       .firstOrNull;
                   if (slot != null) showScheduleDetails(context, store, slot);
                 },
-                trailing: store.isGoogleEvent(e)
-                    ? const Icon(Icons.cloud_done_outlined)
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: '수정',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () =>
-                                showEventForm(context, store, editing: e),
-                          ),
-                          IconButton(
-                            tooltip: '삭제',
-                            icon: const Icon(Icons.delete_outline, size: 20),
-                            onPressed: () => store.removeEvent(e),
-                          ),
-                        ],
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: '수정',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () =>
+                          showEventForm(context, store, editing: e),
+                    ),
+                    if (!store.isGoogleEvent(e))
+                      IconButton(
+                        tooltip: '삭제',
+                        icon: const Icon(Icons.delete_outline, size: 20),
+                        onPressed: () => store.removeEvent(e),
                       ),
+                  ],
+                ),
               ),
         ],
       ),
@@ -505,7 +504,7 @@ void showScheduleDetails(
               slot.kind.description,
               style: const TextStyle(color: appMuted, fontSize: 12),
             ),
-            if (block != null || (event != null && !imported))
+            if (block != null || event != null)
               Wrap(
                 spacing: 8,
                 children: [
@@ -521,23 +520,31 @@ void showScheduleDetails(
                       }
                     },
                   ),
-                  TextButton.icon(
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('일정 삭제'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(sheetContext).colorScheme.error,
+                  if (!imported)
+                    TextButton.icon(
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('일정 삭제'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(sheetContext)
+                            .colorScheme
+                            .error,
+                      ),
+                      onPressed: () => confirmDelete(
+                        sheetContext,
+                        () {
+                          if (block != null) {
+                            store.removeWeeklyBlock(block);
+                          } else if (event != null) {
+                            store.removeEvent(event);
+                          }
+                        },
+                        recurring: block != null || event?.repeatYearly == true,
+                      ),
                     ),
-                    onPressed: () => confirmDelete(sheetContext, () {
-                      if (block != null) {
-                        store.removeWeeklyBlock(block);
-                      } else if (event != null) {
-                        store.removeEvent(event);
-                      }
-                    }, recurring: block != null || event?.repeatYearly == true),
-                  ),
                 ],
               ),
-            if (imported) const Text('Google 캘린더에서 삭제한 뒤 앱에서 다시 가져오면 반영돼요.'),
+            if (imported)
+              const Text('수정 내용은 플래너에 저장돼요. Google 캘린더 원본은 그대로 유지됩니다.'),
             if (slot.source == BusySource.meeting)
               const Padding(
                 padding: EdgeInsets.only(top: 8),

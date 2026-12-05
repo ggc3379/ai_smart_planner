@@ -231,4 +231,41 @@ void main() {
       );
     },
   );
+
+  test('edited Google events persist through storage and refresh', () {
+    final store = createStore();
+    final imported = CalendarEvent(
+      id: 'google:meeting',
+      ownerId: PlannerStore.meId,
+      title: 'Imported',
+      date: day,
+      kind: ScheduleKind.fixed,
+    );
+    store.replaceGoogleEvents([imported]);
+    final movedDate = day.add(const Duration(days: 1));
+    store.addEvent(
+      title: 'Edited',
+      date: movedDate,
+      kind: ScheduleKind.flexible,
+      startMinute: 600,
+      endMinute: 660,
+      replacing: imported,
+    );
+    final saved = store.events.single;
+    final restored = readEvent(
+      PlannerStore.meId,
+      eventData(saved, saved.title),
+    );
+    store.events[0] = restored;
+    store.replaceGoogleEvents([imported]);
+    final result = store.events.single;
+    expect(result.id, imported.id);
+    expect(result.title, 'Edited');
+    expect(result.date, movedDate);
+    expect(result.kind, ScheduleKind.flexible);
+    expect(result.startMinute, 600);
+    expect(result.endMinute, 660);
+    store.replaceGoogleEvents([]);
+    expect(store.events, isEmpty);
+  });
 }

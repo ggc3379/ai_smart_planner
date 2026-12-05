@@ -8,6 +8,18 @@
       "deviceId": "chrome",
       "program": "lib/main.dart",
       "toolArgs": [
+        "--dart-define-from-file=${workspaceFolder}/firebase.web.json",
+        "--web-port=8080",
+        "--web-browser-flag=--user-data-dir=${workspaceFolder}/.dart_tool/chrome-planner"
+      ]
+    },
+    {
+      "name": "플래너 · Chrome (로컬 Gemini)",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "chrome",
+      "program": "lib/main.dart",
+      "toolArgs": [
         "--dart-define-from-file=${workspaceFolder}/firebase.web.local.json",
         "--web-port=8080",
         "--web-browser-flag=--user-data-dir=${workspaceFolder}/.dart_tool/chrome-planner"

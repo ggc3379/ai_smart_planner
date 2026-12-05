@@ -155,6 +155,7 @@ class CalendarEvent {
     this.startMinute = 0,
     this.endMinute = 1440,
     this.repeatYearly = false,
+    this.googleEdited = false,
     DateTime? endDate,
   }) : endDate = endDate == null || endDate.isBefore(date) ? date : endDate;
 
@@ -170,6 +171,7 @@ class CalendarEvent {
   final int startMinute;
   final int endMinute;
   final bool repeatYearly;
+  final bool googleEdited;
 
   bool get multiDay => !sameDate(date, endDate);
 

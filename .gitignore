@@ -49,5 +49,4 @@ app.*.map.json
 
 # Local Firebase client configuration
 /firebase.web.local.json
-/android/app/google-services.json
 /ios/Runner/GoogleService-Info.plist

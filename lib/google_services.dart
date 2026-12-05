@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
@@ -250,6 +251,13 @@ bool googleConnectionCancelled(Object error) =>
 
 String googleConnectionMessage(Object error) {
   if (error is GoogleConnectionException) return error.message;
+  if (error is PlatformException &&
+      (error.message?.contains(
+            'Failed to load FirebaseOptions from resource',
+          ) ??
+          false)) {
+    return '이 Android 빌드에 Firebase 설정이 없어요. android/app/google-services.json을 넣어 다시 빌드해 주세요.';
+  }
   if (error is TimeoutException) {
     return '서버 응답이 지연됐어요. 네트워크 연결을 확인하고 다시 시도해 주세요.';
   }

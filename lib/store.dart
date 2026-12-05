@@ -134,9 +134,9 @@ class PlannerStore extends ChangeNotifier {
     DateTime? endDate,
     CalendarEvent? replacing,
   }) {
-    if (replacing != null && isGoogleEvent(replacing)) return;
     final event = CalendarEvent(
       id: replacing?.id ?? _id('event'),
+      googleEdited: replacing != null && isGoogleEvent(replacing),
       ownerId: meId,
       title: title.trim(),
       date: justDate(date),
@@ -160,10 +160,16 @@ class PlannerStore extends ChangeNotifier {
   }
 
   void replaceGoogleEvents(Iterable<CalendarEvent> imported) {
+    final edits = {
+      for (final event in events)
+        if (event.ownerId == meId && isGoogleEvent(event) && event.googleEdited)
+          event.id: event,
+    };
+    final updated = imported.map((event) => edits[event.id] ?? event).toList();
     events.removeWhere(
       (event) => event.ownerId == meId && event.id.startsWith('google:'),
     );
-    events.addAll(imported);
+    events.addAll(updated);
     savePersonalData();
     notifyListeners();
   }

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "177270045142",
+    "project_id": "ai-group-planer",
+    "storage_bucket": "ai-group-planer.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:177270045142:android:fcaedabf18242dd2760c77",
+        "android_client_info": {
+          "package_name": "com.example.smart_study_planner"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "177270045142-buqk5ct9ksjnte6kdmfgavdi7dv9n0qf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.smart_study_planner",
+            "certificate_hash": "32967ec9d68126ec48bc093593c158fe5cab6713"
+          }
+        },
+        {
+          "client_id": "177270045142-fnsvnv8pu86f3ebcsqgp7ns7k06os31t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCzdoDQNpCN8D936X8rRskzcGJL_G0anK0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "177270045142-fnsvnv8pu86f3ebcsqgp7ns7k06os31t.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

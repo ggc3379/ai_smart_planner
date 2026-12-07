@@ -87,7 +87,14 @@ class _MyScheduleScreenState extends State<MyScheduleScreen> {
       weekStart,
       onTap: (slot) => showScheduleDetails(context, store, slot),
     );
-    final weekly = store.weeklyBlocksOf(PlannerStore.meId);
+    final days = {
+      for (var offset = 0; offset < 7; offset++)
+        DateTime(weekStart.year, weekStart.month, weekStart.day + offset):
+            <BusySlot>[],
+    };
+    for (final entry in days.entries) {
+      entry.value.addAll(store.busyFor(PlannerStore.meId, entry.key));
+    }
 
     final grid = SurfaceCard(
       padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
@@ -146,48 +153,43 @@ class _MyScheduleScreenState extends State<MyScheduleScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            '반복 시간표',
+            '주간 일정 목록',
             style: TextStyle(
               fontWeight: FontWeight.w800,
               color: appInk,
               fontSize: 16,
             ),
           ),
-          const SizedBox(height: 4),
-          const Text(
-            '매주 같은 요일·시간에 반복돼요.',
-            style: TextStyle(color: appMuted, fontSize: 12),
-          ),
           const SizedBox(height: 8),
-          if (weekly.isEmpty)
+          if (days.values.every((slots) => slots.isEmpty))
             const EmptyMessage(
               icon: Icons.view_week_outlined,
-              message: '등록된 시간표가 없어요.',
-            )
-          else
-            for (final b in weekly)
-              SlotTile(
-                title: b.title,
-                timeLabel:
-                    '${weekdayLabel(b.weekday)}요일 · ${formatTimeRange(b.startMinute, b.endMinute)}',
-                kind: b.kind,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: '수정',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () =>
-                          showWeeklyForm(context, store, editing: b),
-                    ),
-                    IconButton(
-                      tooltip: '삭제',
-                      icon: const Icon(Icons.delete_outline, size: 20),
-                      onPressed: () => store.removeWeeklyBlock(b),
-                    ),
-                  ],
+              message: '이번 주에 표시할 일정이 없어요.',
+            ),
+          for (final entry in days.entries.where(
+            (entry) => entry.value.isNotEmpty,
+          )) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                formatDate(entry.key, weekday: true),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: appInk,
                 ),
               ),
+            ),
+            for (final slot in entry.value)
+              SlotTile(
+                title: slot.title,
+                titleMaxLines: 3,
+                timeLabel: slotTimeLabel(slot),
+                kind: slot.kind,
+                isMeeting: slot.source == BusySource.meeting,
+                tone: slotTone(slot, slot.title),
+                onTap: () => showScheduleDetails(context, store, slot),
+              ),
+          ],
         ],
       ),
     );

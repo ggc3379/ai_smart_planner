@@ -442,17 +442,21 @@ class _WeekGridState extends State<WeekGrid> {
     final height = (end - start) / 60 * widget.hourHeight;
     final laneWidth = columnWidth / laneCount;
     final fg = b.tone.foreground;
-    final showTime = height >= 38 && laneWidth >= 34;
+    final width = math.max(0.0, laneWidth - 2);
+    final blockHeight = math.max(0.0, height - 1.5);
 
     return Positioned(
       top: top + 0.5,
       left: lane * laneWidth + 1,
-      width: laneWidth - 2,
-      height: height - 1.5,
+      width: width,
+      height: blockHeight,
       child: GestureDetector(
         onTap: b.onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(4, 3, 3, 2),
+          padding: EdgeInsets.symmetric(
+            horizontal: width < 26 ? 1 : 3,
+            vertical: blockHeight < 18 ? 0 : 2,
+          ),
           clipBehavior: Clip.hardEdge,
           decoration: BoxDecoration(
             color: b.outlined
@@ -463,30 +467,61 @@ class _WeekGridState extends State<WeekGrid> {
                 ? Border.all(color: fg.withAlpha(140), width: 1.2)
                 : Border(left: BorderSide(color: fg, width: 3)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _labelWithIcon(
-                b.label,
-                b.icon,
-                fg,
-                maxLines: math.max(
-                  1,
-                  ((height - (showTime ? 14 : 0)) / 13).floor(),
-                ),
-              ),
-              if (showTime)
-                Text(
-                  formatTime(b.startMinute),
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: fg.withAlpha(190),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
+          child: Tooltip(
+            message:
+                '${b.label} · ${formatTimeRange(b.startMinute, b.endMinute)}',
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                if (bounds.maxWidth < 6 || bounds.maxHeight < 5) {
+                  return const SizedBox.shrink();
+                }
+                final scaler = MediaQuery.textScalerOf(context);
+                final lineHeight = scaler.scale(10.5) * 1.2 + 1;
+                final timeHeight = scaler.scale(9) * 1.2 + 1;
+                final showTime =
+                    bounds.maxWidth >= 50 &&
+                    bounds.maxHeight >= lineHeight * 2 + timeHeight;
+                final lines =
+                    ((bounds.maxHeight - (showTime ? timeHeight : 0)) /
+                            lineHeight)
+                        .floor()
+                        .clamp(1, 3)
+                        .toInt();
+                final title = _labelWithIcon(
+                  b.label,
+                  bounds.maxWidth >= 48 && bounds.maxHeight >= lineHeight
+                      ? b.icon
+                      : null,
+                  fg,
+                  maxLines: lines,
+                );
+                if (bounds.maxHeight < lineHeight) {
+                  return FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(width: bounds.maxWidth, child: title),
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(child: ClipRect(child: title)),
+                    if (showTime)
+                      Text(
+                        formatTime(b.startMinute),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9,
+                          height: 1.2,
+                          color: fg.withAlpha(190),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

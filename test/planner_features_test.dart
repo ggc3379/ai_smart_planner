@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_group_planner/cloud_data.dart';
+import 'package:smart_group_planner/components.dart';
+import 'package:smart_group_planner/screens/schedule_screen.dart';
 import 'package:smart_group_planner/google_services.dart';
 import 'package:smart_group_planner/main.dart';
 import 'package:smart_group_planner/screens/meeting_poll.dart';
@@ -27,6 +29,60 @@ void main() {
     for (final start in [600, 660, 720])
       readOption(timeData(day, start, start + 45)),
   ];
+
+  testWidgets('short overlapping week blocks fit at enlarged text size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.4)),
+            child: SizedBox(
+              width: 360,
+              child: WeekGrid(
+                weekStart: startOfWeek(day),
+                endHour: 10,
+                blocks: [
+                  for (final minutes in [10, 30, 60])
+                    GridBlock(
+                      dayIndex: 0,
+                      startMinute: 510,
+                      endMinute: 510 + minutes,
+                      label: '긴 제목의 팀 프로젝트 일정',
+                      tone: toneForTitle('팀 프로젝트'),
+                      icon: Icons.event,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('weekly schedule list shows dates and one-off events', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1150, 850));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final store = createStore();
+    store.addEvent(
+      title: '월요일 회의',
+      date: startOfWeek(day),
+      kind: ScheduleKind.fixed,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: MyScheduleScreen(store: store)),
+      ),
+    );
+    expect(find.text('12월 7일 (월)'), findsOneWidget);
+    expect(find.text('월요일 회의'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('tapping candidates ranks them without displaying scores', (
     tester,

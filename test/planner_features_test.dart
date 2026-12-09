@@ -324,4 +324,45 @@ void main() {
     store.replaceGoogleEvents([]);
     expect(store.events, isEmpty);
   });
+
+  test(
+    'device schedule merge keeps existing and overlapping account events',
+    () {
+      Data event(String id, String title) => eventData(
+        CalendarEvent(
+          id: id,
+          ownerId: PlannerStore.meId,
+          title: title,
+          date: day,
+          kind: ScheduleKind.fixed,
+          startMinute: 600,
+          endMinute: 660,
+        ),
+        title,
+      );
+      final account = {
+        'events': [event('account', 'Existing'), event('same', 'Cloud edit')],
+      };
+      final local = {
+        'events': [
+          event('same', 'Old copy'),
+          event('local', 'Device'),
+          event('blank', '  '),
+        ],
+      };
+      expect(mergeLocalSchedules(account, {}), isNull);
+      final merged = mergeLocalSchedules(account, local)!;
+      expect(records(merged['events']).map((e) => e['title']), [
+        'Existing',
+        'Cloud edit',
+        'Device',
+      ]);
+      expect(mergeLocalSchedules(merged, local), isNull);
+      final afterDeletion = {
+        ...merged,
+        'events': [event('account', 'Existing'), event('same', 'Cloud edit')],
+      };
+      expect(mergeLocalSchedules(afterDeletion, local), isNull);
+    },
+  );
 }

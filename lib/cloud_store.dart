@@ -129,12 +129,54 @@ class CloudPlannerStore extends PlannerStore {
     if (!_disposed) replaceGoogleEvents(items);
   }
 
-  Future<void> connect() async {
+  Future<void> connect({required PlannerStore local}) async {
     final profile = _private.doc(uid);
-    var data = await _connectionStep(
-      '계정 데이터 조회',
-      () async => (await profile.get()).data(),
-    );
+    final localSchedules = {
+      'weekly': [
+        for (final block in local.weeklyBlocksOf(meId))
+          if (block.title.trim().isNotEmpty) weeklyData(block, block.title),
+      ],
+      'events': [
+        for (final event in local.eventsOf(meId))
+          if (event.title.trim().isNotEmpty) eventData(event, event.title),
+      ],
+    };
+    final data = await _connectionStep('계정 일정 불러오기', () async {
+      if (localSchedules.values.every((items) => items.isEmpty)) {
+        return (await profile.get()).data();
+      }
+      Data? result;
+      await _db.runTransaction<void>((transaction) async {
+        final saved = (await transaction.get(profile)).data();
+        result = saved;
+        if (_disposed) return;
+        final merged = mergeLocalSchedules(saved ?? {}, localSchedules);
+        if (merged == null) return;
+        final person =
+            merged.putIfAbsent('person', () => personData(me)) as Map;
+        final share = person['share'] == true;
+        transaction.set(profile, merged);
+        transaction.set(_schedules.doc(uid), {
+          'share': share,
+          'weekly': [
+            for (final block in records(merged['weekly']))
+              {...block, if (!share) 'title': '바쁨'},
+          ],
+          'events': [
+            for (final event in records(merged['events']))
+              {
+                ...event,
+                if (!share)
+                  'title': event['kind'] == ScheduleKind.marker.name
+                      ? '일정 있음'
+                      : '바쁨',
+              },
+          ],
+        });
+        result = merged;
+      });
+      return result;
+    });
     if (_disposed) return;
     if (data != null) {
       await _connectionStep('저장된 일정 읽기', () async => _loadProfile(data));
@@ -320,7 +362,7 @@ class CloudPlannerStore extends PlannerStore {
     batch.set(_private.doc(uid), {
       ..._scheduleData(),
       'person': personData(me),
-    });
+    }, SetOptions(merge: true));
     batch.set(_schedules.doc(uid), shared);
     unawaited(batch.commit().catchError(_error));
     for (final group in myGroups.where(_canShareWith)) {

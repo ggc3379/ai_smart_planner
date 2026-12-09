@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'app_check_browser_stub.dart'
     if (dart.library.js_interop) 'app_check_browser_web.dart';
 
@@ -142,7 +143,9 @@ class _AccountRootState extends State<_AccountRoot> {
         services.importCalendar,
         signOutAccount: services.signOut,
       );
-      await next.connect().timeout(const Duration(seconds: 20));
+      await next
+          .connect(local: widget.local)
+          .timeout(const Duration(seconds: 20));
       if (!mounted || attempt != generation) {
         next.dispose();
         return;
@@ -180,9 +183,7 @@ class _AccountRootState extends State<_AccountRoot> {
   Widget _connectionPanel() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text(
-        '기기에 저장한 일정은 로그아웃 상태에서 확인할 수 있어요. 친구와 일정을 공유하려면 Google 계정을 연결하세요.',
-      ),
+      const Text('Google 계정을 연결하면 기기에 작성한 일정을 계정의 기존 일정에 추가할 수 있어요.'),
       const SizedBox(height: 12),
       if (error case final message?)
         Padding(

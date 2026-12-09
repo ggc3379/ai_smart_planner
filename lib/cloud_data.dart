@@ -74,6 +74,30 @@ List<Data> records(dynamic value) => (value as List? ?? const [])
     .map((record) => Data.from(record as Map))
     .toList();
 
+/// Appends device schedules once per account. The account copy wins by ID.
+Data? mergeLocalSchedules(Data account, Data local) {
+  final importedIds = (account['importedLocalScheduleIds'] as List? ?? const [])
+      .whereType<String>()
+      .toSet();
+  final updated = <String, dynamic>{...account};
+  var changed = false;
+  for (final field in ['weekly', 'events']) {
+    final entries = records(account[field]);
+    final knownIds = entries.map((entry) => entry['id']).toSet();
+    for (final entry in records(local[field])) {
+      final id = entry['id'] as String;
+      final title = entry['title'] as String;
+      if (title.trim().isEmpty || !importedIds.add(id)) continue;
+      changed = true;
+      if (knownIds.add(id)) entries.add(entry);
+    }
+    updated[field] = entries;
+  }
+  if (!changed) return null;
+  updated['importedLocalScheduleIds'] = importedIds.toList();
+  return updated;
+}
+
 Data timeData(DateTime date, int start, int end) => {
   'date': date.toIso8601String(),
   'start': start,
